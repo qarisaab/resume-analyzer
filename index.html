@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Resume Analyzer</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <main class="container">
+
+        <h1>Resume Analyzer</h1>
+
+        <p class="subtitle">
+            Upload your resume and get AI-powered feedback to improve your chances of getting interviews.
+        </p>
+
+       <div class="upload-box">
+
+    <label for="resumeInput" class="drop-zone" id="dropZone">
+        <div class="upload-icon">↑</div>
+
+        <div class="drop-title">
+            Drag & drop your resume here
+        </div>
+
+        <div class="drop-subtitle">
+            or click to choose a PDF
+        </div>
+
+        <div class="drop-hint">
+            PDF only · Max 10MB
+        </div>
+
+        <input
+            type="file"
+            id="resumeInput"
+            accept=".pdf,application/pdf"
+            hidden
+        >
+    </label>
+
+    <div class="selected-file" id="selectedFile">
+        No file selected
+    </div>
+
+    <button id="analyzeButton">
+        ✨ Analyze Resume
+    </button>
+
+</div>
+
+    </main>
+
+    <script src="index.js"></script>
+
+</body>
+
+</html>\
