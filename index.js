@@ -1,200 +1,698 @@
 const resumeInput = document.getElementById("resumeInput");
 const analyzeButton = document.getElementById("analyzeButton");
 const dropZone = document.getElementById("dropZone");
+
 const selectedFile = document.getElementById("selectedFile");
 
-// ----------------------------------------
-// File selection
-// ----------------------------------------
+const jobDescription = document.getElementById("jobDescription");
+const characterCount = document.getElementById("characterCount");
 
-resumeInput.addEventListener("change", () => {
-    showSelectedFile();
-});
+const loadingPanel = document.getElementById("loadingPanel");
+const loadingTitle = document.getElementById("loadingTitle");
+const loadingMessage = document.getElementById("loadingMessage");
 
-function showSelectedFile() {
-    if (!resumeInput.files || resumeInput.files.length === 0) {
-        selectedFile.style.display = "none";
-        selectedFile.textContent = "";
-        return;
-    }
+const errorBox = document.getElementById("errorBox");
 
-    const file = resumeInput.files[0];
+const analysisResult = document.getElementById("analysisResult");
 
-    selectedFile.textContent = `✓ ${file.name}`;
-    selectedFile.style.display = "block";
+const downloadButton = document.getElementById("downloadButton");
+const resetButton = document.getElementById("resetButton");
+const bottomResetButton = document.getElementById("bottomResetButton");
+
+
+let selectedResume = null;
+
+
+/*
+    ================================
+    API URL
+    ================================
+*/
+
+const isLocalFrontend =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1";
+
+const API_BASE = isLocalFrontend
+    ? "http://localhost:3000"
+    : "";
+
+
+/*
+    ================================
+    ERROR HANDLING
+    ================================
+*/
+
+function showError(message) {
+
+    errorBox.textContent = message;
+
+    errorBox.hidden = false;
 }
 
 
-// ----------------------------------------
-// Drag and drop
-// ----------------------------------------
+function hideError() {
 
-dropZone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    dropZone.classList.add("dragging");
-});
+    errorBox.textContent = "";
 
-dropZone.addEventListener("dragleave", () => {
-    dropZone.classList.remove("dragging");
-});
+    errorBox.hidden = true;
+}
 
-dropZone.addEventListener("drop", (event) => {
-    event.preventDefault();
 
-    dropZone.classList.remove("dragging");
+/*
+    ================================
+    BUTTON STATE
+    ================================
+*/
 
-    const files = event.dataTransfer.files;
+function updateAnalyzeButton() {
 
-    if (!files || files.length === 0) {
+    const hasResume = !!selectedResume;
+
+    const hasJobDescription =
+        jobDescription.value.trim().length > 0;
+
+    const isLoading =
+        !loadingPanel.hidden;
+
+    analyzeButton.disabled =
+        !hasResume ||
+        !hasJobDescription ||
+        isLoading;
+}
+
+
+/*
+    ================================
+    FILE SELECTION
+    ================================
+*/
+
+function setSelectedFile(file) {
+
+    hideError();
+
+
+    if (!file) {
+
+        selectedResume = null;
+
+        selectedFile.textContent = "";
+
+        selectedFile.style.display = "none";
+
+        updateAnalyzeButton();
+
         return;
     }
 
-    const file = files[0];
 
-    if (file.type !== "application/pdf") {
-        alert("Only PDF files are allowed.");
+    const isPDF =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+
+
+    if (!isPDF) {
+
+        selectedResume = null;
+
+        selectedFile.style.display = "none";
+
+        showError(
+            "Please choose a PDF file."
+        );
+
+        updateAnalyzeButton();
+
         return;
     }
+
 
     if (file.size > 10 * 1024 * 1024) {
-        alert("File is too large. Maximum size is 10 MB.");
+
+        selectedResume = null;
+
+        selectedFile.style.display = "none";
+
+        showError(
+            "That file is larger than 10 MB. Please choose a smaller PDF."
+        );
+
+        updateAnalyzeButton();
+
         return;
     }
 
-    try {
-        const dataTransfer = new DataTransfer();
 
-        dataTransfer.items.add(file);
+    selectedResume = file;
 
-        resumeInput.files = dataTransfer.files;
 
-    } catch (error) {
-        console.error("Could not set dropped file:", error);
+    selectedFile.textContent =
+        `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
 
-        alert(
-            "Could not use the dropped file. Please select it normally."
+
+    selectedFile.style.display = "flex";
+
+
+    updateAnalyzeButton();
+}
+
+
+resumeInput.addEventListener(
+    "change",
+    () => {
+
+        setSelectedFile(
+            resumeInput.files[0] || null
+        );
+
+    }
+);
+
+
+/*
+    ================================
+    JOB DESCRIPTION
+    ================================
+*/
+
+jobDescription.addEventListener(
+    "input",
+    () => {
+
+        characterCount.textContent =
+            jobDescription.value.length.toLocaleString();
+
+        updateAnalyzeButton();
+
+    }
+);
+
+
+/*
+    ================================
+    DRAG & DROP
+    ================================
+*/
+
+[
+    "dragenter",
+    "dragover"
+].forEach(eventName => {
+
+    dropZone.addEventListener(
+        eventName,
+        event => {
+
+            event.preventDefault();
+
+            dropZone.classList.add("dragging");
+
+        }
+    );
+
+});
+
+
+[
+    "dragleave",
+    "drop"
+].forEach(eventName => {
+
+    dropZone.addEventListener(
+        eventName,
+        event => {
+
+            event.preventDefault();
+
+            dropZone.classList.remove("dragging");
+
+        }
+    );
+
+});
+
+
+dropZone.addEventListener(
+    "drop",
+    event => {
+
+        const file =
+            event.dataTransfer.files[0];
+
+        setSelectedFile(file || null);
+
+    }
+);
+
+
+/*
+    Keyboard support
+*/
+
+dropZone.addEventListener(
+    "keydown",
+    event => {
+
+        if (
+            event.key === "Enter" ||
+            event.key === " "
+        ) {
+
+            event.preventDefault();
+
+            resumeInput.click();
+
+        }
+
+    }
+);
+
+
+/*
+    ================================
+    LOADING STATE
+    ================================
+*/
+
+function setLoading(isLoading) {
+
+    loadingPanel.hidden =
+        !isLoading;
+
+
+    if (isLoading) {
+
+        analyzeButton.disabled = true;
+
+        analyzeButton
+            .querySelector(".button-text")
+            .textContent = "Analyzing...";
+
+    } else {
+
+        analyzeButton
+            .querySelector(".button-text")
+            .textContent =
+            "✨ Analyze Resume";
+
+        updateAnalyzeButton();
+
+    }
+}
+
+
+/*
+    ================================
+    SCORE
+    ================================
+*/
+
+function setScore(
+    scoreId,
+    fillId,
+    value
+) {
+
+    const safeValue =
+        Math.max(
+            0,
+            Math.min(
+                100,
+                Number(value) || 0
+            )
+        );
+
+
+    document.getElementById(
+        scoreId
+    ).textContent =
+        Math.round(safeValue);
+
+
+    document.getElementById(
+        fillId
+    ).style.width =
+        `${safeValue}%`;
+}
+
+
+/*
+    ================================
+    TAGS
+    ================================
+*/
+
+function renderTags(
+    elementId,
+    items,
+    emptyText
+) {
+
+    const element =
+        document.getElementById(
+            elementId
+        );
+
+
+    element.innerHTML = "";
+
+
+    const cleanItems =
+        Array.isArray(items)
+            ? items.filter(
+                item =>
+                    typeof item === "string" &&
+                    item.trim()
+            )
+            : [];
+
+
+    if (!cleanItems.length) {
+
+        const empty =
+            document.createElement(
+                "span"
+            );
+
+        empty.className =
+            "empty-state";
+
+        empty.textContent =
+            emptyText;
+
+        element.appendChild(
+            empty
         );
 
         return;
     }
 
-    showSelectedFile();
-});
+
+    cleanItems.forEach(item => {
+
+        const tag =
+            document.createElement(
+                "span"
+            );
+
+        tag.className =
+            "tag";
+
+        tag.textContent =
+            item;
+
+        element.appendChild(
+            tag
+        );
+
+    });
+}
 
 
-// ----------------------------------------
-// Analyze resume
-// ----------------------------------------
+/*
+    ================================
+    LISTS
+    ================================
+*/
 
-analyzeButton.addEventListener("click", async () => {
+function renderList(
+    elementId,
+    items,
+    emptyText
+) {
 
-    console.log("Analyze button clicked");
+    const element =
+        document.getElementById(
+            elementId
+        );
 
-    // Check file
-    if (!resumeInput.files || resumeInput.files.length === 0) {
-        alert("Please select a resume first.");
+
+    element.innerHTML = "";
+
+
+    const cleanItems =
+        Array.isArray(items)
+            ? items.filter(
+                item =>
+                    typeof item === "string" &&
+                    item.trim()
+            )
+            : [];
+
+
+    if (!cleanItems.length) {
+
+        const li =
+            document.createElement(
+                "li"
+            );
+
+        li.className =
+            "empty-state";
+
+        li.textContent =
+            emptyText;
+
+        element.appendChild(
+            li
+        );
+
         return;
     }
 
-    const file = resumeInput.files[0];
 
-    // Check PDF
-    if (file.type !== "application/pdf") {
-        alert("Only PDF files are allowed.");
+    cleanItems.forEach(item => {
+
+        const li =
+            document.createElement(
+                "li"
+            );
+
+        li.textContent =
+            item;
+
+        element.appendChild(
+            li
+        );
+
+    });
+}
+
+
+/*
+    ================================
+    RENDER ANALYSIS
+    ================================
+*/
+
+function renderAnalysis(
+    analysis
+) {
+
+    setScore(
+        "resumeScore",
+        "resumeScoreFill",
+        analysis.score
+    );
+
+
+    setScore(
+        "atsScore",
+        "atsScoreFill",
+        analysis.atsScore
+    );
+
+
+    setScore(
+        "jobMatch",
+        "jobMatchFill",
+        analysis.matchPercentage
+    );
+
+
+    document.getElementById(
+        "summary"
+    ).textContent =
+        analysis.summary ||
+        "No summary was returned.";
+
+
+    renderTags(
+        "matchedSkills",
+        analysis.matchedSkills,
+        "No matched skills were identified."
+    );
+
+
+    renderTags(
+        "missingSkills",
+        analysis.missingSkills,
+        "No major missing skills were identified."
+    );
+
+
+    renderTags(
+        "keywordSuggestions",
+        analysis.keywordSuggestions,
+        "No keyword suggestions were returned."
+    );
+
+
+    renderList(
+        "strengths",
+        analysis.strengths,
+        "No strengths were returned."
+    );
+
+
+    renderList(
+        "weaknesses",
+        analysis.weaknesses,
+        "No weaknesses were returned."
+    );
+
+
+    renderList(
+        "improvements",
+        analysis.improvements,
+        "No improvements were returned."
+    );
+
+
+    analysisResult.hidden = false;
+
+
+    analysisResult.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+}
+
+
+/*
+    ================================
+    ANALYZE RESUME
+    ================================
+*/
+
+async function analyzeResume() {
+
+    hideError();
+
+
+    if (!selectedResume) {
+
+        showError(
+            "Please select a PDF resume first."
+        );
+
         return;
     }
 
-    // Check size
-    if (file.size > 10 * 1024 * 1024) {
-        alert("File is too large. Maximum size is 10 MB.");
+
+    const jobText =
+        jobDescription.value.trim();
+
+
+    if (!jobText) {
+
+        showError(
+            "Please paste the job description first."
+        );
+
+        jobDescription.focus();
+
         return;
     }
 
-    // Disable button
-    analyzeButton.disabled = true;
-    analyzeButton.textContent = "Analyzing...";
+
+    if (jobText.length < 30) {
+
+        showError(
+            "Please paste a more complete job description so the match score is meaningful."
+        );
+
+        jobDescription.focus();
+
+        return;
+    }
+
+
+    const formData =
+        new FormData();
+
+
+    formData.append(
+        "resume",
+        selectedResume
+    );
+
+
+    formData.append(
+        "jobDescription",
+        jobText
+    );
+
+
+    setLoading(true);
+
+
+    analysisResult.hidden = true;
+
+
+    loadingTitle.textContent =
+        "Analyzing your resume...";
+
+
+    loadingMessage.textContent =
+        "Extracting resume text and comparing it with the job.";
+
 
     try {
 
-        // ----------------------------------------
-        // Create FormData
-        // ----------------------------------------
-
-        const formData = new FormData();
-
-        formData.append("resume", file);
-
-        console.log("Uploading:", file.name);
-
-
-        // ----------------------------------------
-        // Send to backend
-        // ----------------------------------------
-
-        const response = await fetch("http://localhost:3000/upload", {
-            method: "POST",
-            body: formData
-        });
-
-
-        console.log("Response status:", response.status);
-
-
-        // ----------------------------------------
-        // Read response
-        // ----------------------------------------
-
-        const responseText = await response.text();
-
-        console.log("Server response:");
-        console.log(responseText);
-
-
-        // ----------------------------------------
-        // Handle server errors
-        // ----------------------------------------
-
-        if (!response.ok) {
-
-            let errorMessage =
-                `Server error (${response.status})`;
-
-            try {
-
-                const errorData =
-                    JSON.parse(responseText);
-
-                if (errorData.message) {
-                    errorMessage = errorData.message;
+        const response =
+            await fetch(
+                `${API_BASE}/upload`,
+                {
+                    method: "POST",
+                    body: formData
                 }
-
-            } catch (error) {
-
-                console.error(
-                    "Server returned invalid JSON."
-                );
-            }
-
-            throw new Error(errorMessage);
-        }
+            );
 
 
-        // ----------------------------------------
-        // Parse JSON
-        // ----------------------------------------
+        const responseText =
+            await response.text();
+
 
         let data;
 
+
         try {
 
-            data = JSON.parse(responseText);
+            data =
+                JSON.parse(
+                    responseText
+                );
 
-        } catch (error) {
+        } catch {
 
-            console.error(
-                "Could not parse server response:",
-                responseText
-            );
+            if (
+                responseText.includes(
+                    "<!DOCTYPE"
+                ) ||
+                responseText.includes(
+                    "<html"
+                )
+            ) {
+
+                throw new Error(
+                    "The frontend reached a web page instead of the analyzer API. Make sure your Node server is running on port 3000."
+                );
+
+            }
+
 
             throw new Error(
                 "The server returned an invalid response."
@@ -202,48 +700,34 @@ analyzeButton.addEventListener("click", async () => {
         }
 
 
-        console.log("Server data:", data);
-
-
-        // ----------------------------------------
-        // Check analysis
-        // ----------------------------------------
-
-        if (!data.analysis) {
+        if (!response.ok) {
 
             throw new Error(
-                "No analysis was returned by the server."
+                data.message ||
+                "The server could not analyze this resume."
             );
         }
 
 
-        const analysis = data.analysis;
+        if (!data.analysis) {
 
-
-        console.log(
-            "AI analysis:",
-            analysis
-        );
-
-
-        // ----------------------------------------
-        // Display results
-        // ----------------------------------------
-
-        displayAnalysis(analysis);
-
-
-        // Scroll to results
-        const result =
-            document.getElementById("analysisResult");
-
-        if (result) {
-
-            result.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
+            throw new Error(
+                "The server returned no analysis data."
+            );
         }
+
+
+        loadingTitle.textContent =
+            "Analysis complete";
+
+
+        loadingMessage.textContent =
+            "Preparing your results...";
+
+
+        renderAnalysis(
+            data.analysis
+        );
 
     } catch (error) {
 
@@ -252,312 +736,102 @@ analyzeButton.addEventListener("click", async () => {
             error
         );
 
-        alert(
+
+        showError(
             error.message ||
             "Something went wrong while analyzing the resume."
         );
 
     } finally {
 
-        analyzeButton.disabled = false;
+        setLoading(false);
 
-        analyzeButton.textContent =
-            "Analyze Resume";
     }
-});
-
-
-// ----------------------------------------
-// Display analysis
-// ----------------------------------------
-
-function displayAnalysis(analysis) {
-
-    let result =
-        document.getElementById("analysisResult");
-
-
-    // Create results container
-    if (!result) {
-
-        result =
-            document.createElement("div");
-
-        result.id =
-            "analysisResult";
-
-
-        const main =
-            document.querySelector("main");
-
-        if (main) {
-
-            main.appendChild(result);
-
-        } else {
-
-            document.body.appendChild(result);
-        }
-    }
-
-
-    // Clear old results
-    result.innerHTML = "";
-
-
-    // ----------------------------------------
-    // Title
-    // ----------------------------------------
-
-    const heading =
-        document.createElement("h2");
-
-    heading.textContent =
-        "🤖 Resume Analysis";
-
-    result.appendChild(heading);
-
-
-    // ----------------------------------------
-    // Score
-    // ----------------------------------------
-
-    const scoreCard =
-        document.createElement("div");
-
-    scoreCard.className =
-        "score-card";
-
-
-    const score =
-        document.createElement("div");
-
-    score.className =
-        "score";
-
-    score.textContent =
-        typeof analysis.score === "number"
-            ? analysis.score
-            : "—";
-
-
-    const scoreLabel =
-        document.createElement("div");
-
-    scoreLabel.className =
-        "score-label";
-
-    scoreLabel.textContent =
-        "Resume Score / 100";
-
-
-    scoreCard.appendChild(score);
-
-    scoreCard.appendChild(scoreLabel);
-
-    result.appendChild(scoreCard);
-
-
-    // ----------------------------------------
-    // Summary
-    // ----------------------------------------
-
-    const summarySection =
-        document.createElement("div");
-
-    summarySection.className =
-        "analysis-section";
-
-
-    const summaryHeading =
-        document.createElement("h3");
-
-    summaryHeading.textContent =
-        "Summary";
-
-
-    const summaryText =
-        document.createElement("p");
-
-    summaryText.textContent =
-        analysis.summary ||
-        "No summary was provided.";
-
-
-    summarySection.appendChild(
-        summaryHeading
-    );
-
-    summarySection.appendChild(
-        summaryText
-    );
-
-    result.appendChild(
-        summarySection
-    );
-
-
-    // ----------------------------------------
-    // Strengths
-    // ----------------------------------------
-
-    const strengthsSection =
-        document.createElement("div");
-
-    strengthsSection.className =
-        "analysis-section";
-
-
-    const strengthsHeading =
-        document.createElement("h3");
-
-    strengthsHeading.textContent =
-        "✅ Strengths";
-
-
-    const strengthsList =
-        document.createElement("ul");
-
-
-    if (Array.isArray(analysis.strengths)) {
-
-        analysis.strengths.forEach(
-            (strength) => {
-
-                const li =
-                    document.createElement("li");
-
-                li.textContent =
-                    strength;
-
-                strengthsList.appendChild(li);
-            }
-        );
-    }
-
-
-    strengthsSection.appendChild(
-        strengthsHeading
-    );
-
-    strengthsSection.appendChild(
-        strengthsList
-    );
-
-    result.appendChild(
-        strengthsSection
-    );
-
-
-    // ----------------------------------------
-    // Weaknesses
-    // ----------------------------------------
-
-    const weaknessesSection =
-        document.createElement("div");
-
-    weaknessesSection.className =
-        "analysis-section";
-
-
-    const weaknessesHeading =
-        document.createElement("h3");
-
-    weaknessesHeading.textContent =
-        "⚠️ Weaknesses";
-
-
-    const weaknessesList =
-        document.createElement("ul");
-
-
-    if (Array.isArray(analysis.weaknesses)) {
-
-        analysis.weaknesses.forEach(
-            (weakness) => {
-
-                const li =
-                    document.createElement("li");
-
-                li.textContent =
-                    weakness;
-
-                weaknessesList.appendChild(li);
-            }
-        );
-    }
-
-
-    weaknessesSection.appendChild(
-        weaknessesHeading
-    );
-
-    weaknessesSection.appendChild(
-        weaknessesList
-    );
-
-    result.appendChild(
-        weaknessesSection
-    );
-
-
-    // ----------------------------------------
-    // Improvements
-    // ----------------------------------------
-
-    const improvementsSection =
-        document.createElement("div");
-
-    improvementsSection.className =
-        "analysis-section";
-
-
-    const improvementsHeading =
-        document.createElement("h3");
-
-    improvementsHeading.textContent =
-        "💡 Improvements";
-
-
-    const improvementsList =
-        document.createElement("ol");
-
-
-    if (Array.isArray(analysis.improvements)) {
-
-        analysis.improvements.forEach(
-            (improvement) => {
-
-                const li =
-                    document.createElement("li");
-
-                li.textContent =
-                    improvement;
-
-                improvementsList.appendChild(li);
-            }
-        );
-    }
-
-
-    improvementsSection.appendChild(
-        improvementsHeading
-    );
-
-    improvementsSection.appendChild(
-        improvementsList
-    );
-
-    result.appendChild(
-        improvementsSection
-    );
 }
 
 
-// ----------------------------------------
-// Initial state
-// ----------------------------------------
+/*
+    ================================
+    RESET
+================================
+*/
 
-if (selectedFile) {
-    selectedFile.style.display = "none";
+function resetAnalyzer() {
+
+    selectedResume = null;
+
+
+    resumeInput.value = "";
+
+
+    jobDescription.value = "";
+
+
+    characterCount.textContent =
+        "0";
+
+
+    selectedFile.textContent =
+        "";
+
+
+    selectedFile.style.display =
+        "none";
+
+
+    analysisResult.hidden =
+        true;
+
+
+    hideError();
+
+
+    setLoading(false);
+
+
+    window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+    });
 }
+
+
+/*
+    ================================
+    EVENTS
+================================
+*/
+
+analyzeButton.addEventListener(
+    "click",
+    analyzeResume
+);
+
+
+downloadButton.addEventListener(
+    "click",
+    () => {
+
+        window.print();
+
+    }
+);
+
+
+resetButton.addEventListener(
+    "click",
+    resetAnalyzer
+);
+
+
+bottomResetButton.addEventListener(
+    "click",
+    resetAnalyzer
+);
+
+
+/*
+    Initial state
+*/
+
+updateAnalyzeButton();

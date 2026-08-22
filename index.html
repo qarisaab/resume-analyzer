@@ -5,6 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+    <meta
+        name="description"
+        content="AI-powered resume analyzer with ATS scoring and job matching."
+    >
+
     <title>Resume Analyzer</title>
 
     <link rel="stylesheet" href="style.css">
@@ -12,53 +17,430 @@
 
 <body>
 
-    <main class="container">
-
-        <h1>Resume Analyzer</h1>
-
-        <p class="subtitle">
-            Upload your resume and get AI-powered feedback to improve your chances of getting interviews.
-        </p>
-
-       <div class="upload-box">
-
-    <label for="resumeInput" class="drop-zone" id="dropZone">
-        <div class="upload-icon">↑</div>
-
-        <div class="drop-title">
-            Drag & drop your resume here
-        </div>
-
-        <div class="drop-subtitle">
-            or click to choose a PDF
-        </div>
-
-        <div class="drop-hint">
-            PDF only · Max 10MB
-        </div>
-
-        <input
-            type="file"
-            id="resumeInput"
-            accept=".pdf,application/pdf"
-            hidden
-        >
-    </label>
-
-    <div class="selected-file" id="selectedFile">
-        No file selected
+<header class="site-header">
+    <div class="brand">
+        <span class="brand-icon">🤖</span>
+        <span>Resume Analyzer</span>
     </div>
 
-    <button id="analyzeButton">
-        ✨ Analyze Resume
-    </button>
+    <span class="status-pill">
+        <span class="status-dot"></span>
+        AI-powered
+    </span>
+</header>
 
-</div>
 
-    </main>
+<main class="container">
 
-    <script src="index.js"></script>
+    <!-- HERO -->
+
+    <section class="hero">
+
+        <div class="hero-badge">
+            Resume intelligence for your next application
+        </div>
+
+        <h1>
+            Make your resume
+            <span>job-ready.</span>
+        </h1>
+
+        <p class="subtitle">
+            Upload your resume, paste a job description, and get practical
+            AI feedback, ATS scoring, matched skills, missing skills,
+            and keyword suggestions.
+        </p>
+
+    </section>
+
+
+    <!-- UPLOAD -->
+
+    <section class="upload-box">
+
+        <div class="section-heading">
+
+            <div>
+                <h2>Analyze your resume</h2>
+
+                <p>
+                    Start with a PDF resume and the job you want to target.
+                </p>
+            </div>
+
+            <span class="step-badge">
+                1–2 min
+            </span>
+
+        </div>
+
+
+        <!-- DROP ZONE -->
+
+        <label
+            for="resumeInput"
+            class="drop-zone"
+            id="dropZone"
+            tabindex="0"
+        >
+
+            <div class="upload-icon">
+                ↑
+            </div>
+
+            <div class="drop-title">
+                Drag & drop your resume here
+            </div>
+
+            <div class="drop-subtitle">
+                or click to choose a PDF
+            </div>
+
+            <div class="drop-hint">
+                PDF only · Maximum 10 MB
+            </div>
+
+            <input
+                type="file"
+                id="resumeInput"
+                accept=".pdf,application/pdf"
+                hidden
+            >
+
+        </label>
+
+
+        <!-- SELECTED FILE -->
+
+        <div
+            class="selected-file"
+            id="selectedFile"
+            aria-live="polite"
+        ></div>
+
+
+        <!-- JOB DESCRIPTION -->
+
+        <div class="job-description">
+
+            <label for="jobDescription">
+                Job Description
+            </label>
+
+            <p class="input-hint">
+                Paste the job description you want to compare your resume against.
+            </p>
+
+            <textarea
+                id="jobDescription"
+                placeholder="Paste the job description here..."
+                maxlength="20000"
+            ></textarea>
+
+            <div class="character-count">
+                <span id="characterCount">0</span>
+                / 20,000
+            </div>
+
+        </div>
+
+
+        <!-- ANALYZE BUTTON -->
+
+        <button
+            id="analyzeButton"
+            class="primary-button"
+            disabled
+        >
+            <span class="button-text">
+                ✨ Analyze Resume
+            </span>
+        </button>
+
+
+        <!-- LOADING -->
+
+        <div
+            class="loading-panel"
+            id="loadingPanel"
+            hidden
+        >
+
+            <div class="loading-spinner"></div>
+
+            <div>
+
+                <strong id="loadingTitle">
+                    Analyzing your resume...
+                </strong>
+
+                <p id="loadingMessage">
+                    Extracting resume text and comparing it with the job.
+                </p>
+
+            </div>
+
+        </div>
+
+
+        <!-- ERROR -->
+
+        <div
+            class="error-box"
+            id="errorBox"
+            hidden
+            role="alert"
+        ></div>
+
+    </section>
+
+
+    <!-- RESULTS -->
+
+    <section
+        class="analysis-result"
+        id="analysisResult"
+        hidden
+    >
+
+        <div class="results-header">
+
+            <div>
+
+                <div class="hero-badge">
+                    Analysis complete
+                </div>
+
+                <h2>
+                    Your Resume Analysis
+                </h2>
+
+            </div>
+
+
+            <div class="results-actions">
+
+                <button
+                    id="downloadButton"
+                    class="secondary-button"
+                >
+                    ↓ Download PDF
+                </button>
+
+                <button
+                    id="resetButton"
+                    class="secondary-button"
+                >
+                    ↻ Try another resume
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <!-- SCORES -->
+
+        <div class="score-grid">
+
+            <article class="score-card">
+
+                <div
+                    class="score"
+                    id="resumeScore"
+                >
+                    0
+                </div>
+
+                <div class="score-label">
+                    Resume Score / 100
+                </div>
+
+                <div class="score-track">
+                    <div
+                        class="score-fill"
+                        id="resumeScoreFill"
+                    ></div>
+                </div>
+
+            </article>
+
+
+            <article class="score-card">
+
+                <div
+                    class="score"
+                    id="atsScore"
+                >
+                    0
+                </div>
+
+                <div class="score-label">
+                    ATS Score / 100
+                </div>
+
+                <div class="score-track">
+                    <div
+                        class="score-fill"
+                        id="atsScoreFill"
+                    ></div>
+                </div>
+
+            </article>
+
+
+            <article class="score-card">
+
+                <div
+                    class="score"
+                    id="jobMatch"
+                >
+                    0
+                </div>
+
+                <div class="score-label">
+                    Job Match / 100
+                </div>
+
+                <div class="score-track">
+                    <div
+                        class="score-fill"
+                        id="jobMatchFill"
+                    ></div>
+                </div>
+
+            </article>
+
+        </div>
+
+
+        <!-- SUMMARY -->
+
+        <section class="analysis-section summary-section">
+
+            <h3>
+                Summary
+            </h3>
+
+            <p id="summary"></p>
+
+        </section>
+
+
+        <!-- MATCHED -->
+
+        <section class="analysis-section">
+
+            <h3>
+                ✓ Matched Skills
+            </h3>
+
+            <div
+                class="tag-list"
+                id="matchedSkills"
+            ></div>
+
+        </section>
+
+
+        <!-- MISSING -->
+
+        <section class="analysis-section">
+
+            <h3>
+                ⚠ Missing Skills
+            </h3>
+
+            <div
+                class="tag-list warning"
+                id="missingSkills"
+            ></div>
+
+        </section>
+
+
+        <!-- KEYWORDS -->
+
+        <section class="analysis-section">
+
+            <h3>
+                🔑 Keyword Suggestions
+            </h3>
+
+            <div
+                class="tag-list info"
+                id="keywordSuggestions"
+            ></div>
+
+        </section>
+
+
+        <!-- STRENGTHS -->
+
+        <section class="analysis-section">
+
+            <h3>
+                ✅ Strengths
+            </h3>
+
+            <ul id="strengths"></ul>
+
+        </section>
+
+
+        <!-- WEAKNESSES -->
+
+        <section class="analysis-section">
+
+            <h3>
+                ⚠ Weaknesses
+            </h3>
+
+            <ul id="weaknesses"></ul>
+
+        </section>
+
+
+        <!-- IMPROVEMENTS -->
+
+        <section class="analysis-section">
+
+            <h3>
+                🚀 Improvements
+            </h3>
+
+            <ol id="improvements"></ol>
+
+        </section>
+
+
+        <div class="results-footer">
+
+            <button
+                id="bottomResetButton"
+                class="primary-button"
+            >
+                Analyze another resume
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<footer class="site-footer">
+
+    <p>
+        Built to help you tailor resumes honestly and effectively.
+    </p>
+
+</footer>
+
+
+<script src="index.js"></script>
 
 </body>
 
-</html>\
+</html>
