@@ -133,7 +133,7 @@ ${resumeText}
 
         res.status(500).json({
             message: "Something went wrong while analyzing the resume.",
-            error: error.message
+            
         });
     }
 });
