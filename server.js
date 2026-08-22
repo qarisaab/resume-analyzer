@@ -2,7 +2,6 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const dotenv = require("dotenv");
-
 const { GoogleGenAI } = require("@google/genai");
 
 dotenv.config();
@@ -15,7 +14,6 @@ const upload = multer({
     limits: {
         fileSize: 10 * 1024 * 1024
     },
-
     fileFilter: (req, file, cb) => {
         if (file.mimetype === "application/pdf") {
             cb(null, true);
@@ -32,13 +30,8 @@ const ai = new GoogleGenAI({
 app.use(cors());
 app.use(express.static(__dirname));
 
-
 app.post("/upload", upload.single("resume"), async (req, res) => {
     try {
-        // -----------------------------------
-        // 1. Check uploaded file
-        // -----------------------------------
-
         if (!req.file) {
             return res.status(400).json({
                 message: "Please upload a resume."
@@ -47,30 +40,18 @@ app.post("/upload", upload.single("resume"), async (req, res) => {
 
         console.log("File received:", req.file.originalname);
 
-
-        // -----------------------------------
-        // 2. Load PDF.js
-        // -----------------------------------
-
+        // Load PDF.js
         const pdfjsLib = await import(
             "pdfjs-dist/legacy/build/pdf.mjs"
         );
 
-
-        // -----------------------------------
-        // 3. Convert PDF Buffer to Uint8Array
-        // -----------------------------------
-
+        // Convert Buffer to Uint8Array
         const pdf = await pdfjsLib.getDocument({
             data: new Uint8Array(req.file.buffer),
             disableWorker: true
         }).promise;
 
-
-        // -----------------------------------
-        // 4. Extract text from PDF
-        // -----------------------------------
-
+        // Extract text
         let resumeText = "";
 
         for (
@@ -79,7 +60,6 @@ app.post("/upload", upload.single("resume"), async (req, res) => {
             pageNumber++
         ) {
             const page = await pdf.getPage(pageNumber);
-
             const content = await page.getTextContent();
 
             const pageText = content.items
@@ -91,15 +71,7 @@ app.post("/upload", upload.single("resume"), async (req, res) => {
 
         console.log("Resume text extracted.");
 
-        console.log("========== RESUME TEXT ==========");
-        console.log(resumeText);
-        console.log("=================================");
-
-
-        // -----------------------------------
-        // 5. Send resume to Gemini
-        // -----------------------------------
-
+        // Send resume to Gemini
         const response = await ai.models.generateContent({
             model: "gemini-3.6-flash",
 
@@ -141,36 +113,20 @@ ${resumeText}
 `
         });
 
-
-        // -----------------------------------
-        // 6. Get Gemini response
-        // -----------------------------------
-
-        const rawText = response.text;
+        const rawText = response.text.trim();
 
         console.log("========== RAW GEMINI RESPONSE ==========");
         console.log(rawText);
         console.log("=========================================");
 
-
-        // -----------------------------------
-        // 7. Clean Gemini response
-        // -----------------------------------
-
-        let cleanedText = rawText.trim();
-
-        // Remove Markdown JSON fences if Gemini adds them
-        cleanedText = cleanedText
+        // Remove Markdown code fences if necessary
+        let cleanedText = rawText
             .replace(/^```json\s*/i, "")
             .replace(/^```\s*/i, "")
             .replace(/\s*```$/i, "")
             .trim();
 
-
-        // -----------------------------------
-        // 8. Extract JSON object
-        // -----------------------------------
-
+        // Find JSON object
         const firstBrace = cleanedText.indexOf("{");
         const lastBrace = cleanedText.lastIndexOf("}");
 
@@ -185,31 +141,10 @@ ${resumeText}
             lastBrace + 1
         );
 
+        // Parse JSON
+        const analysis = JSON.parse(cleanedText);
 
-        // -----------------------------------
-        // 9. Parse JSON safely
-        // -----------------------------------
-
-        let analysis;
-
-        try {
-            analysis = JSON.parse(cleanedText);
-        } catch (jsonError) {
-            console.error(
-                "Gemini returned invalid JSON:",
-                cleanedText
-            );
-
-            throw new Error(
-                "Gemini returned invalid analysis data."
-            );
-        }
-
-
-        // -----------------------------------
-        // 10. Validate response
-        // -----------------------------------
-
+        // Validate response
         if (
             typeof analysis.score !== "number" ||
             typeof analysis.summary !== "string" ||
@@ -222,46 +157,31 @@ ${resumeText}
             );
         }
 
-
         console.log("========== AI ANALYSIS ==========");
         console.log(analysis);
         console.log("=================================");
 
-
-        // -----------------------------------
-        // 11. Send clean JSON to frontend
-        // -----------------------------------
-
-        return res.status(200).json({
+        return res.json({
             message: "Resume analyzed successfully",
-            analysis: analysis
+            analysis
         });
 
     } catch (error) {
-
-        console.error("=================================");
-        console.error("RESUME ANALYSIS ERROR");
-        console.error(error);
-        console.error("=================================");
+        console.error("RESUME ANALYSIS ERROR:", error);
 
         return res.status(500).json({
-            message: error.message ||
+            message:
+                error.message ||
                 "Something went wrong while analyzing the resume."
         });
     }
 });
 
-
-// -----------------------------------
-// Upload / Multer error handler
-// -----------------------------------
-
+// Multer / upload errors
 app.use((error, req, res, next) => {
-
     console.error("Upload error:", error.message);
 
     if (error instanceof multer.MulterError) {
-
         if (error.code === "LIMIT_FILE_SIZE") {
             return res.status(400).json({
                 message: "File is too large. Maximum size is 10 MB."
@@ -284,13 +204,6 @@ app.use((error, req, res, next) => {
     });
 });
 
-
-// -----------------------------------
-// Start server
-// -----------------------------------
-
 app.listen(PORT, () => {
-    console.log(
-        `Server is running on http://localhost:${PORT}`
-    );
+    console.log(`Server is running on http://localhost:${PORT}`);
 });
