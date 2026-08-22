@@ -10,133 +10,52 @@ body {
 }
 
 .container {
-    max-width: 900px;
+    max-width: 920px;
     margin: 0 auto;
-    padding: 60px 20px;
+    padding: 60px 20px 80px;
 }
 
+/* --------------------------------
+   Header
+-------------------------------- */
+
 h1 {
+    margin: 0 0 10px;
     font-size: 42px;
-    margin-bottom: 10px;
-    letter-spacing: -1px;
+    line-height: 1.1;
+    letter-spacing: -1.5px;
 }
 
 .subtitle {
+    margin: 0 0 35px;
+    max-width: 650px;
     color: #6b7280;
     font-size: 18px;
-    margin-bottom: 35px;
+    line-height: 1.6;
 }
+
+/* --------------------------------
+   Upload
+-------------------------------- */
 
 .upload-box {
-    background: white;
-    padding: 25px;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    margin-bottom: 30px;
-}
-
-input[type="file"] {
-    margin-right: 15px;
-}
-
-button {
-    background: #111827;
-    color: white;
-    border: none;
-    padding: 11px 18px;
-    border-radius: 8px;
-    font-size: 15px;
-    cursor: pointer;
-}
-
-button:hover {
-    background: #374151;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-#analysisResult {
-    background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: 35px;
-}
-
-#analysisResult h2 {
-    margin-top: 0;
-    font-size: 26px;
-}
-
-.score-card {
-    text-align: center;
-    padding: 25px;
-    margin: 25px 0;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-}
-
-.score {
-    font-size: 52px;
-    font-weight: 700;
-}
-
-.score-label {
-    color: #6b7280;
-    margin-top: 5px;
-}
-
-.summary,
-.analysis-section {
-    margin-top: 25px;
-}
-
-.summary h3,
-.analysis-section h3 {
-    font-size: 18px;
-    margin-bottom: 10px;
-}
-
-.summary p {
-    color: #4b5563;
-    line-height: 1.7;
-}
-
-.analysis-section {
-    padding-top: 20px;
-    border-top: 1px solid #e5e7eb;
-}
-
-.analysis-section ul,
-.analysis-section ol {
-    padding-left: 25px;
-}
-
-.analysis-section li {
-    margin-bottom: 10px;
-    line-height: 1.5;
-}
-
-.upload-box {
-    background: white;
     padding: 28px;
+    margin-bottom: 30px;
+    background: white;
     border: 1px solid #e5e7eb;
     border-radius: 16px;
-    margin-bottom: 30px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
 }
 
 .drop-zone {
     display: block;
+    padding: 44px 20px;
     border: 2px dashed #cbd5e1;
     border-radius: 12px;
-    padding: 42px 20px;
+    background: #fafbff;
     text-align: center;
     cursor: pointer;
-    transition: 0.2s ease;
-    background: #fafbff;
+    transition: border-color 0.2s ease, background 0.2s ease;
 }
 
 .drop-zone:hover {
@@ -150,23 +69,26 @@ button:disabled {
 }
 
 .upload-icon {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 15px;
-    border-radius: 12px;
-    background: #eff6ff;
-    color: #2563eb;
     display: flex;
     align-items: center;
     justify-content: center;
+
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 15px;
+
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+
     font-size: 28px;
     font-weight: bold;
 }
 
 .drop-title {
+    color: #111827;
     font-size: 17px;
     font-weight: 600;
-    color: #111827;
 }
 
 .drop-subtitle {
@@ -181,35 +103,183 @@ button:disabled {
     font-size: 13px;
 }
 
+/* Selected file */
+
 .selected-file {
     display: none;
     margin-top: 14px;
     padding: 13px 16px;
+
+    background: #f9fafb;
     border: 1px solid #e5e7eb;
     border-radius: 10px;
-    background: #f9fafb;
-    font-size: 14px;
+
     color: #374151;
+    font-size: 14px;
 }
+
+/* Analyze button */
 
 #analyzeButton {
     width: 100%;
     margin-top: 16px;
     padding: 14px 20px;
+
     background: #111827;
     color: white;
+
     border: none;
     border-radius: 10px;
+
     font-size: 16px;
     font-weight: 600;
+
     cursor: pointer;
+    transition: background 0.2s ease, transform 0.1s ease;
 }
 
 #analyzeButton:hover {
     background: #1f2937;
 }
 
+#analyzeButton:active {
+    transform: translateY(1px);
+}
+
 #analyzeButton:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* --------------------------------
+   Analysis
+-------------------------------- */
+
+#analysisResult {
+    padding: 35px;
+
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
+}
+
+#analysisResult h2 {
+    margin: 0;
+    font-size: 26px;
+    letter-spacing: -0.5px;
+}
+
+/* --------------------------------
+   Score
+-------------------------------- */
+
+.score-card {
+    margin: 25px 0;
+    padding: 30px;
+
+    background: #f8fafc;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+
+    text-align: center;
+}
+
+.score {
+    font-size: 58px;
+    line-height: 1;
+    font-weight: 750;
+    letter-spacing: -2px;
+}
+
+.score-label {
+    margin-top: 8px;
+    color: #6b7280;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* --------------------------------
+   Summary & Sections
+-------------------------------- */
+
+.summary,
+.analysis-section {
+    margin-top: 28px;
+}
+
+.summary h3,
+.analysis-section h3 {
+    margin: 0 0 12px;
+
+    color: #111827;
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.summary p {
+    margin: 0;
+    color: #4b5563;
+    line-height: 1.7;
+}
+
+/* Section divider */
+
+.analysis-section {
+    padding-top: 24px;
+    border-top: 1px solid #e5e7eb;
+}
+
+/* Lists */
+
+.analysis-section ul,
+.analysis-section ol {
+    margin: 0;
+    padding-left: 24px;
+}
+
+.analysis-section li {
+    margin-bottom: 11px;
+    color: #4b5563;
+    line-height: 1.55;
+}
+
+.analysis-section li:last-child {
+    margin-bottom: 0;
+}
+
+/* --------------------------------
+   Mobile
+-------------------------------- */
+
+@media (max-width: 640px) {
+
+    .container {
+        padding: 35px 15px 60px;
+    }
+
+    h1 {
+        font-size: 34px;
+    }
+
+    .subtitle {
+        font-size: 16px;
+    }
+
+    .upload-box {
+        padding: 18px;
+    }
+
+    .drop-zone {
+        padding: 35px 15px;
+    }
+
+    #analysisResult {
+        padding: 24px 20px;
+    }
+
+    .score {
+        font-size: 50px;
+    }
 }
