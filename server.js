@@ -43,7 +43,13 @@ const ai = new GoogleGenAI({
 app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
-
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "resume-analyzer",
+        timestamp: new Date().toISOString()
+    });
+});
 
 // ===================================
 // RESUME ANALYSIS
