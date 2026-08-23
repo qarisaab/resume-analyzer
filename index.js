@@ -581,79 +581,78 @@ async function analyzeResume() {
 
     hideError();
 
-
     if (!selectedResume) {
-
-        showError(
-            "Please select a PDF resume first."
-        );
-
+        showError("Please select a PDF resume first.");
         return;
     }
 
-
-    const jobText =
-        jobDescription.value.trim();
-
+    const jobText = jobDescription.value.trim();
 
     if (!jobText) {
-
-        showError(
-            "Please paste the job description first."
-        );
-
+        showError("Please paste the job description first.");
         jobDescription.focus();
-
         return;
     }
 
-
     if (jobText.length < 30) {
-
         showError(
             "Please paste a more complete job description so the match score is meaningful."
         );
-
         jobDescription.focus();
-
         return;
     }
 
-
-    const formData =
-        new FormData();
-
+    const formData = new FormData();
 
     formData.append(
         "resume",
         selectedResume
     );
 
-
     formData.append(
         "jobDescription",
         jobText
     );
 
-
     setLoading(true);
 
-
     analysisResult.hidden = true;
-
 
     loadingTitle.textContent =
         "Analyzing your resume...";
 
-
     loadingMessage.textContent =
         "Extracting resume text and comparing it with the job.";
 
+    /*
+     * Bonto can temporarily return its "Starting..." HTML page
+     * while the container is waking up.
+     *
+     * Instead of treating that as a permanent error,
+     * we'll wait and retry the request.
+     */
+
+    const MAX_RETRIES = 8;
+    const RETRY_DELAY = 3000;
 
     try {
 
-        const response =
-            await fetch(
+        let response;
+        let data;
+
+        for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+
+            loadingTitle.textContent =
+                attempt === 1
+                    ? "Analyzing your resume..."
+                    : "Waking up the analyzer...";
+
+            loadingMessage.textContent =
+                attempt === 1
+                    ? "Extracting resume text and comparing it with the job."
+                    : `The analyzer is starting. Retrying automatically (${attempt}/${MAX_RETRIES})...`;
+
+            response = await fetch(
                 `${API_BASE}/upload`,
                 {
                     method: "POST",
@@ -661,73 +660,114 @@ async function analyzeResume() {
                 }
             );
 
+            const responseText = await response.text();
 
-        const responseText =
-            await response.text();
+            /*
+             * Try JSON first.
+             */
 
+            try {
 
-        let data;
+                data = JSON.parse(responseText);
 
+            } catch {
 
-        try {
+                /*
+                 * Detect Bonto's wake-up page.
+                 */
 
-            data =
-                JSON.parse(
-                    responseText
-                );
+                const isBontoWakePage =
+                    responseText.includes(
+                        "Starting resume-analyzer.bonto.run"
+                    ) ||
+                    responseText.includes(
+                        "Waking up"
+                    ) ||
+                    responseText.includes(
+                        "Starting container"
+                    ) ||
+                    responseText.includes(
+                        "bonto.run"
+                    );
 
-        } catch {
+                if (isBontoWakePage) {
 
-            if (
-                responseText.includes(
-                    "<!DOCTYPE"
-                ) ||
-                responseText.includes(
-                    "<html"
-                )
-            ) {
+                    if (attempt < MAX_RETRIES) {
+
+                        console.log(
+                            `Bonto is waking up. Retrying in ${RETRY_DELAY}ms...`
+                        );
+
+                        await new Promise(
+                            resolve =>
+                                setTimeout(
+                                    resolve,
+                                    RETRY_DELAY
+                                )
+                        );
+
+                        continue;
+                    }
+
+                    throw new Error(
+                        "The analyzer is taking too long to start. Please try again in a moment."
+                    );
+                }
+
+                /*
+                 * This is HTML, but NOT Bonto's wake-up page.
+                 */
+
+                if (
+                    responseText.includes("<!DOCTYPE") ||
+                    responseText.includes("<html")
+                ) {
+
+                    throw new Error(
+                        "The server returned a web page instead of an API response."
+                    );
+                }
 
                 throw new Error(
-                    "The frontend reached a web page instead of the analyzer API. Make sure your Node server is running on port 3000."
+                    "The server returned an invalid response."
                 );
-
             }
 
+            /*
+             * We received valid JSON.
+             */
 
-            throw new Error(
-                "The server returned an invalid response."
+            if (!response.ok) {
+
+                throw new Error(
+                    data.message ||
+                    "The server could not analyze this resume."
+                );
+            }
+
+            if (!data.analysis) {
+
+                throw new Error(
+                    "The server returned no analysis data."
+                );
+            }
+
+            /*
+             * SUCCESS
+             */
+
+            loadingTitle.textContent =
+                "Analysis complete";
+
+            loadingMessage.textContent =
+                "Preparing your results...";
+
+            renderAnalysis(
+                data.analysis
             );
+
+            return;
         }
-
-
-        if (!response.ok) {
-
-            throw new Error(
-                data.message ||
-                "The server could not analyze this resume."
-            );
-        }
-
-
-        if (!data.analysis) {
-
-            throw new Error(
-                "The server returned no analysis data."
-            );
-        }
-
-
-        loadingTitle.textContent =
-            "Analysis complete";
-
-
-        loadingMessage.textContent =
-            "Preparing your results...";
-
-
-        renderAnalysis(
-            data.analysis
-        );
 
     } catch (error) {
 
@@ -735,7 +775,6 @@ async function analyzeResume() {
             "Analysis error:",
             error
         );
-
 
         showError(
             error.message ||
@@ -745,10 +784,8 @@ async function analyzeResume() {
     } finally {
 
         setLoading(false);
-
     }
 }
-
 
 /*
     ================================

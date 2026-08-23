@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 const dotenv = require("dotenv");
+
 const { GoogleGenAI } = require("@google/genai");
 
 dotenv.config();
@@ -10,9 +11,12 @@ const app = express();
 
 const PORT = process.env.PORT || 3000;
 
-// -----------------------------------
-// File upload
-// -----------------------------------
+
+/*
+================================
+FILE UPLOAD
+================================
+*/
 
 const upload = multer({
     limits: {
@@ -20,40 +24,66 @@ const upload = multer({
     },
 
     fileFilter: (req, file, cb) => {
+
         if (file.mimetype === "application/pdf") {
             cb(null, true);
         } else {
-            cb(new Error("Only PDF files are allowed."));
+            cb(
+                new Error(
+                    "Only PDF files are allowed."
+                )
+            );
         }
     }
 });
 
-// -----------------------------------
-// Gemini
-// -----------------------------------
+
+/*
+================================
+GEMINI
+================================
+*/
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
-// -----------------------------------
-// Middleware
-// -----------------------------------
+
+/*
+================================
+MIDDLEWARE
+================================
+*/
 
 app.use(cors());
+
 app.use(express.json());
+
 app.use(express.static(__dirname));
+
+
+/*
+================================
+HEALTH CHECK
+================================
+*/
+
 app.get("/health", (req, res) => {
-    res.status(200).json({
+
+    return res.status(200).json({
         status: "ok",
         service: "resume-analyzer",
         timestamp: new Date().toISOString()
     });
+
 });
 
-// ===================================
-// RESUME ANALYSIS
-// ===================================
+
+/*
+================================
+RESUME ANALYSIS
+================================
+*/
 
 app.post(
     "/upload",
@@ -62,31 +92,61 @@ app.post(
 
         try {
 
-            // -----------------------------------
-            // 1. Check resume
-            // -----------------------------------
+            /*
+            ================================
+            1. CHECK RESUME
+            ================================
+            */
 
             if (!req.file) {
+
                 return res.status(400).json({
-                    message: "Please upload a resume."
+                    message:
+                        "Please upload a PDF resume."
                 });
+
             }
 
 
-            // -----------------------------------
-            // 2. Get job description
-            // -----------------------------------
+            /*
+            ================================
+            2. GET JOB DESCRIPTION
+            ================================
+            */
 
             const jobDescription =
-                req.body.jobDescription?.trim();
+                String(
+                    req.body.jobDescription || ""
+                ).trim();
 
 
             if (!jobDescription) {
+
                 return res.status(400).json({
-                    message: "Please provide a job description."
+                    message:
+                        "Please provide a job description."
                 });
+
             }
 
+
+            if (jobDescription.length > 20000) {
+
+                return res.status(400).json({
+                    message:
+                        "Job description is too long. Maximum 20,000 characters."
+                });
+
+            }
+
+
+            console.log(
+                "--------------------------------"
+            );
+
+            console.log(
+                "POST /upload received"
+            );
 
             console.log(
                 "File received:",
@@ -94,22 +154,37 @@ app.post(
             );
 
             console.log(
-                "Job description received."
+                "Job description received:",
+                jobDescription.length,
+                "characters"
             );
 
 
-            // -----------------------------------
-            // 3. Load PDF.js
-            // -----------------------------------
+            /*
+            ================================
+            3. LOAD PDF.JS
+            ================================
+            */
 
-            const pdfjsLib = await import(
-                "pdfjs-dist/legacy/build/pdf.mjs"
+            console.log(
+                "Loading PDF.js..."
             );
 
+            const pdfjsLib =
+                await import(
+                    "pdfjs-dist/legacy/build/pdf.mjs"
+                );
 
-            // -----------------------------------
-            // 4. Read PDF
-            // -----------------------------------
+
+            /*
+            ================================
+            4. READ PDF
+            ================================
+            */
+
+            console.log(
+                "Reading PDF..."
+            );
 
             const pdf =
                 await pdfjsLib.getDocument({
@@ -120,9 +195,17 @@ app.post(
                 }).promise;
 
 
-            // -----------------------------------
-            // 5. Extract resume text
-            // -----------------------------------
+            console.log(
+                "PDF pages:",
+                pdf.numPages
+            );
+
+
+            /*
+            ================================
+            5. EXTRACT RESUME TEXT
+            ================================
+            */
 
             let resumeText = "";
 
@@ -134,18 +217,26 @@ app.post(
             ) {
 
                 const page =
-                    await pdf.getPage(pageNumber);
+                    await pdf.getPage(
+                        pageNumber
+                    );
+
 
                 const content =
                     await page.getTextContent();
 
+
                 const pageText =
                     content.items
-                        .map(item => item.str)
+                        .map(
+                            item => item.str
+                        )
                         .join(" ");
+
 
                 resumeText +=
                     pageText + "\n";
+
             }
 
 
@@ -154,9 +245,11 @@ app.post(
 
 
             if (!resumeText) {
+
                 throw new Error(
                     "Could not extract text from this PDF. Please upload a text-based resume PDF."
                 );
+
             }
 
 
@@ -170,9 +263,11 @@ app.post(
             );
 
 
-            // -----------------------------------
-            // 6. Gemini analysis
-            // -----------------------------------
+            /*
+            ================================
+            6. GEMINI PROMPT
+            ================================
+            */
 
             const prompt = `
 
@@ -184,8 +279,7 @@ against a specific job description.
 
 IMPORTANT:
 
-Judge ONLY what is actually supported by the
-resume.
+Judge ONLY what is actually supported by the resume.
 
 Do not invent:
 - experience
@@ -209,13 +303,11 @@ Analyze BOTH:
 6. Missing requirements
 7. Specific improvements
 
-
 RETURN ONLY VALID JSON.
 
 Do not use Markdown.
 Do not use code fences.
 Do not write explanations outside the JSON.
-
 
 Use EXACTLY this structure:
 
@@ -232,7 +324,6 @@ Use EXACTLY this structure:
     "keywordSuggestions": []
 }
 
-
 SCORING:
 
 score:
@@ -248,7 +339,6 @@ Consider:
 - professionalism
 - relevance
 
-
 atsScore:
 Estimate how well the resume would perform in an ATS
 from 0 to 100.
@@ -260,7 +350,6 @@ Consider:
 - skills alignment
 - measurable achievements
 - job-specific terminology
-
 
 matchPercentage:
 Estimate how closely the resume matches the supplied
@@ -274,7 +363,6 @@ Consider:
 - technologies
 - qualifications
 - keywords
-
 
 RULES:
 
@@ -290,15 +378,15 @@ RULES:
 
 - improvements must contain exactly 5 specific actions
 
-- matchedSkills should contain important skills, technologies,
-  tools, qualifications, or competencies that appear in BOTH
-  the resume and the job description
+- matchedSkills should contain important skills,
+  technologies, tools, qualifications, or competencies
+  that appear in BOTH the resume and job description
 
 - Look carefully for direct matches and obvious equivalent
   terminology. For example, "REST API" and "RESTful APIs"
   can be considered the same skill.
 
-- Do NOT require the wording to be perfectly identical.
+- Do NOT require wording to be perfectly identical.
 
 - matchedSkills should normally contain at least 1 item when
   the resume and job description share any genuine skill,
@@ -346,23 +434,39 @@ END INPUT
 `;
 
 
+            /*
+            ================================
+            7. SEND TO GEMINI
+            ================================
+            */
+
+            console.log(
+                "Sending resume to Gemini..."
+            );
+
+
             const response =
                 await ai.models.generateContent({
 
-                    model: "gemini-3.6-flash",
+                    model:
+                        "gemini-3.6-flash",
 
                     config: {
                         responseMimeType:
                             "application/json"
                     },
 
-                    contents: prompt
+                    contents:
+                        prompt
+
                 });
 
 
-            // -----------------------------------
-            // 7. Get Gemini response
-            // -----------------------------------
+            /*
+            ================================
+            8. GET GEMINI RESPONSE
+            ================================
+            */
 
             const rawText =
                 response.text.trim();
@@ -372,31 +476,56 @@ END INPUT
                 "========== RAW GEMINI RESPONSE =========="
             );
 
-            console.log(rawText);
+            console.log(
+                rawText
+            );
 
             console.log(
                 "========================================="
             );
 
 
-            // -----------------------------------
-            // 8. Clean response
-            // -----------------------------------
+            if (!rawText) {
+
+                throw new Error(
+                    "Gemini returned an empty response."
+                );
+
+            }
+
+
+            /*
+            ================================
+            9. CLEAN GEMINI RESPONSE
+            ================================
+            */
 
             let cleanedText =
                 rawText
-                    .replace(/^```json\s*/i, "")
-                    .replace(/^```\s*/i, "")
-                    .replace(/\s*```$/i, "")
+                    .replace(
+                        /^```json\s*/i,
+                        ""
+                    )
+                    .replace(
+                        /^```\s*/i,
+                        ""
+                    )
+                    .replace(
+                        /\s*```$/i,
+                        ""
+                    )
                     .trim();
 
 
-            // -----------------------------------
-            // 9. Find JSON
-            // -----------------------------------
+            /*
+            ================================
+            10. FIND JSON OBJECT
+            ================================
+            */
 
             const firstBrace =
                 cleanedText.indexOf("{");
+
 
             const lastBrace =
                 cleanedText.lastIndexOf("}");
@@ -406,9 +535,11 @@ END INPUT
                 firstBrace === -1 ||
                 lastBrace === -1
             ) {
+
                 throw new Error(
                     "Gemini did not return a valid JSON object."
                 );
+
             }
 
 
@@ -419,9 +550,11 @@ END INPUT
                 );
 
 
-            // -----------------------------------
-            // 10. Parse JSON
-            // -----------------------------------
+            /*
+            ================================
+            11. PARSE JSON
+            ================================
+            */
 
             let analysis;
 
@@ -429,7 +562,9 @@ END INPUT
             try {
 
                 analysis =
-                    JSON.parse(cleanedText);
+                    JSON.parse(
+                        cleanedText
+                    );
 
             } catch (error) {
 
@@ -444,35 +579,53 @@ END INPUT
                 throw new Error(
                     "Gemini returned invalid analysis data."
                 );
+
             }
 
 
-            // -----------------------------------
-            // 11. Validate structure
-            // -----------------------------------
+            /*
+            ================================
+            12. VALIDATE STRUCTURE
+            ================================
+            */
 
             if (
                 typeof analysis.score !== "number" ||
                 typeof analysis.atsScore !== "number" ||
                 typeof analysis.matchPercentage !== "number" ||
                 typeof analysis.summary !== "string" ||
-                !Array.isArray(analysis.strengths) ||
-                !Array.isArray(analysis.weaknesses) ||
-                !Array.isArray(analysis.improvements) ||
-                !Array.isArray(analysis.matchedSkills) ||
-                !Array.isArray(analysis.missingSkills) ||
-                !Array.isArray(analysis.keywordSuggestions)
+                !Array.isArray(
+                    analysis.strengths
+                ) ||
+                !Array.isArray(
+                    analysis.weaknesses
+                ) ||
+                !Array.isArray(
+                    analysis.improvements
+                ) ||
+                !Array.isArray(
+                    analysis.matchedSkills
+                ) ||
+                !Array.isArray(
+                    analysis.missingSkills
+                ) ||
+                !Array.isArray(
+                    analysis.keywordSuggestions
+                )
             ) {
 
                 throw new Error(
                     "Gemini returned an unexpected analysis format."
                 );
+
             }
 
 
-            // -----------------------------------
-            // 12. Keep scores between 0 and 100
-            // -----------------------------------
+            /*
+            ================================
+            13. KEEP SCORES 0-100
+            ================================
+            */
 
             analysis.score =
                 Math.max(
@@ -504,23 +657,68 @@ END INPUT
                 );
 
 
-            // -----------------------------------
-            // 13. Ensure arrays exist
-            // -----------------------------------
+            /*
+            ================================
+            14. LIMIT RESULT ARRAYS
+            ================================
+            */
 
             analysis.strengths =
-                analysis.strengths.slice(0, 3);
+                analysis.strengths
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    )
+                    .slice(0, 3);
+
 
             analysis.weaknesses =
-                analysis.weaknesses.slice(0, 3);
+                analysis.weaknesses
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    )
+                    .slice(0, 3);
+
 
             analysis.improvements =
-                analysis.improvements.slice(0, 5);
+                analysis.improvements
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    )
+                    .slice(0, 5);
 
 
-            // -----------------------------------
-            // 14. Log final analysis
-            // -----------------------------------
+            analysis.matchedSkills =
+                analysis.matchedSkills
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    );
+
+
+            analysis.missingSkills =
+                analysis.missingSkills
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    );
+
+
+            analysis.keywordSuggestions =
+                analysis.keywordSuggestions
+                    .filter(
+                        item =>
+                            typeof item === "string"
+                    );
+
+
+            /*
+            ================================
+            15. LOG FINAL ANALYSIS
+            ================================
+            */
 
             console.log(
                 "========== FINAL AI ANALYSIS =========="
@@ -539,20 +737,44 @@ END INPUT
             );
 
 
-            // -----------------------------------
-            // 15. Send to frontend
-            // -----------------------------------
+            /*
+            ================================
+            16. SEND JSON TO FRONTEND
+            ================================
+            */
 
-            return res.status(200).json({
-
+            const responseBody = {
                 message:
                     "Resume analyzed successfully",
 
                 analysis:
                     analysis
+            };
 
-            });
 
+            console.log(
+                "SENDING JSON RESPONSE TO BROWSER"
+            );
+
+
+            res.status(200);
+
+            res.setHeader(
+                "Content-Type",
+                "application/json; charset=utf-8"
+            );
+
+            res.setHeader(
+                "Cache-Control",
+                "no-store"
+            );
+
+
+            return res.end(
+                JSON.stringify(
+                    responseBody
+                )
+            );
 
         } catch (error) {
 
@@ -564,28 +786,52 @@ END INPUT
                 "RESUME ANALYSIS ERROR"
             );
 
-            console.error(error);
+            console.error(
+                error
+            );
 
             console.error(
                 "================================="
             );
 
 
-            return res.status(500).json({
-
+            const errorBody = {
                 message:
                     error.message ||
                     "Something went wrong while analyzing the resume."
+            };
 
-            });
+
+            res.status(500);
+
+            res.setHeader(
+                "Content-Type",
+                "application/json; charset=utf-8"
+            );
+
+            res.setHeader(
+                "Cache-Control",
+                "no-store"
+            );
+
+
+            return res.end(
+                JSON.stringify(
+                    errorBody
+                )
+            );
+
         }
+
     }
 );
 
 
-// ===================================
-// ERROR HANDLER
-// ===================================
+/*
+================================
+UPLOAD ERROR HANDLER
+================================
+*/
 
 app.use(
     (error, req, res, next) => {
@@ -597,28 +843,46 @@ app.use(
 
 
         if (
-            error instanceof multer.MulterError
+            error instanceof
+            multer.MulterError
         ) {
 
             if (
-                error.code === "LIMIT_FILE_SIZE"
+                error.code ===
+                "LIMIT_FILE_SIZE"
             ) {
 
-                return res.status(400).json({
+                res.status(400);
 
-                    message:
-                        "File is too large. Maximum size is 10 MB."
+                res.setHeader(
+                    "Content-Type",
+                    "application/json; charset=utf-8"
+                );
 
-                });
+                return res.end(
+                    JSON.stringify({
+                        message:
+                            "File is too large. Maximum size is 10 MB."
+                    })
+                );
+
             }
 
 
-            return res.status(400).json({
+            res.status(400);
 
-                message:
-                    error.message
+            res.setHeader(
+                "Content-Type",
+                "application/json; charset=utf-8"
+            );
 
-            });
+            return res.end(
+                JSON.stringify({
+                    message:
+                        error.message
+                })
+            );
+
         }
 
 
@@ -627,29 +891,47 @@ app.use(
             "Only PDF files are allowed."
         ) {
 
-            return res.status(400).json({
+            res.status(400);
 
-                message:
-                    error.message
+            res.setHeader(
+                "Content-Type",
+                "application/json; charset=utf-8"
+            );
 
-            });
+            return res.end(
+                JSON.stringify({
+                    message:
+                        error.message
+                })
+            );
+
         }
 
 
-        return res.status(500).json({
+        res.status(500);
 
-            message:
-                error.message ||
-                "Something went wrong."
+        res.setHeader(
+            "Content-Type",
+            "application/json; charset=utf-8"
+        );
 
-        });
+        return res.end(
+            JSON.stringify({
+                message:
+                    error.message ||
+                    "Something went wrong."
+            })
+        );
+
     }
 );
 
 
-// ===================================
-// START SERVER
-// ===================================
+/*
+================================
+START SERVER
+================================
+*/
 
 app.listen(
     PORT,
@@ -657,6 +939,10 @@ app.listen(
 
         console.log(
             `Server is running on http://localhost:${PORT}`
+        );
+
+        console.log(
+            "Resume Analyzer API is ready."
         );
 
     }
